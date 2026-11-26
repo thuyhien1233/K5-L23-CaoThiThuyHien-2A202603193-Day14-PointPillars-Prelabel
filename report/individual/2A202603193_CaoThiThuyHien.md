@@ -51,3 +51,20 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_193/frames_B.txt --config d14
 - Kích thước tập dữ liệu tune quá nhỏ (chỉ 3 frame): Việc tối ưu siêu tham số trên 3 frame của tập A dễ thiếu tính đại diện cho toàn bộ bối cảnh giao thông, dù kiểm tra leave-one-out trên 3 frame này cho kết quả ổn định.
 - Domain gap giữa KITTI và VF: Mô hình PointPillars được huấn luyện trên tập KITTI (LiDAR 64 tia góc nhìn phía trước, chỉ có 3 lớp Car, Cyclist, Pedestrian) nên không nhận diện trực tiếp được Truck và Bus trên dữ liệu VF (phải dựa vào luật kích thước hậu xử lý) và dễ bỏ sót người đi bộ hoặc xe hai bánh ở xa.
 - Chi phí sửa chữa chỉ là công thức xấp xỉ: Công thức `0.3*xóa + 1.0*thêm + 0.5*sửa` ước lượng công sức theo số lượng box, chưa phản ánh trực tiếp thời gian thao tác thật của người gán nhãn trên CVAT 3D.
+
+## 6. Điểm cộng (Bonus)
+
+### Hướng 2: Chạy PointPillars bên trong CVAT bằng Nuclio Serverless
+
+- Mã nguồn function: [`bonus/pp_193/`](../../bonus/pp_193/) (`function.yaml`, `main.py`, `README.md`) và kết quả đối chiếu chi tiết tại [`d14_193/nuclio_compare.json`](../../d14_193/nuclio_compare.json).
+- Đã bật `components/serverless/docker-compose.serverless.yml` cho CVAT Docker, build và deploy function `pp-193` (`STATE = ready` trên mạng `cvat_cvat`), tạo task 3D `D14-193-NUCLIO` (Task ID `25`, 3 frame của tập A) và kích hoạt qua `POST /api/lambda/requests` với `threshold=0.1`.
+- Bảng đối chiếu cuboid đọc trực tiếp từ `GET /api/jobs/25/annotations` so với kết quả chạy offline `d14_193/pred_A.json` (cùng nhãn và khoảng cách tâm $\le 0.5\text{ m}$):
+
+| Frame | Box CVAT (`pp-193`) | Box offline (`pred_A.json`) | Trùng tâm $\le 0.5\text{ m}$ | Ghi chú |
+|---|---:|---:|---:|---|
+| `s02f27` | 26 | 27 | 25 | Lệch 1–2 box sát ngưỡng do lượng tử hóa intensity 8-bit trong PCD |
+| `s03f34` | 42 | 42 | 39 | Tổng số box bằng nhau; 3 box biên dao động nhẹ vị trí/điểm tin cậy |
+| `s05f22` | 36 | 36 | 35 | Khớp 35/36 box trong bán kính 0.5 m |
+| **Tổng** | **104** | **105** | **99** | **95.2% box CVAT khớp tâm $\le 0.5\text{ m}$ với bản offline** |
+
+- Nhận xét: Khi CVAT truyền đám mây điểm sang Nuclio dưới dạng file `.pcd` (`x y z rgb`), giá trị `intensity` gốc đã bị nén log thành mức xám nguyên `40..255` (`vf_common.intensity_gray`). Dù `parse_pcd` trong `main.py` đã áp dụng hàm ngược `expm1` để khôi phục `intensity`, sai số làm tròn số nguyên vẫn làm điểm tự tin (`score`) và tọa độ hộp dao động rất nhỏ quanh ngưỡng `0.1`, dẫn tới tổng số hộp là `104` so với `105` offline (99 hộp trùng tâm trong vòng `0.5 m`).

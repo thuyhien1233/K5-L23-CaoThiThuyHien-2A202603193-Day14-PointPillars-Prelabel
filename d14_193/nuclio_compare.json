@@ -1,0 +1,26 @@
+{
+  "task_id": 25,
+  "job_id": 25,
+  "function": "pp-193",
+  "threshold": 0.1,
+  "frames": [
+    {
+      "frame": "s02f27",
+      "cvat": 26,
+      "offline": 27,
+      "matched_05m": 25
+    },
+    {
+      "frame": "s03f34",
+      "cvat": 42,
+      "offline": 42,
+      "matched_05m": 39
+    },
+    {
+      "frame": "s05f22",
+      "cvat": 36,
+      "offline": 36,
+      "matched_05m": 35
+    }
+  ]
+}

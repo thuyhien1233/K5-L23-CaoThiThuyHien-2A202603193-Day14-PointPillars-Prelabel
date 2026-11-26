@@ -1,0 +1,37 @@
+metadata:
+  name: pp-193
+  namespace: nuclio
+  annotations:
+    name: PointPillars 193
+    type: detector
+    framework: pytorch
+    supported_shape_types: cuboid
+    spec: |
+      [
+        {"id": 1, "name": "Car", "type": "cuboid"},
+        {"id": 2, "name": "Truck", "type": "cuboid"},
+        {"id": 3, "name": "Bus", "type": "cuboid"},
+        {"id": 4, "name": "Cyclist", "type": "cuboid"},
+        {"id": 5, "name": "Pedestrian", "type": "cuboid"}
+      ]
+spec:
+  description: Pre-trained KITTI PointPillars 3D cuboid detector for VF LiDAR (Day 14 Bonus)
+  runtime: python:3.11
+  handler: main:handler
+  eventTimeout: 180s
+  build:
+    baseImage: python:3.11-slim
+    directives:
+      preCopy:
+        - kind: RUN
+          value: pip install --no-cache-dir -U pip
+        - kind: RUN
+          value: pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+        - kind: RUN
+          value: pip install --no-cache-dir numpy
+  triggers:
+    myHttpTrigger:
+      kind: http
+      numWorkers: 1
+      attributes:
+        maxRequestBodySize: 33554432
