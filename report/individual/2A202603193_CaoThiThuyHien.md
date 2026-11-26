@@ -16,19 +16,25 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 
 | Cấu hình | Xóa | Thêm | Sửa | Chi phí |
 |---|---:|---:|---:|---:|
-| Gốc | 80 | 2 | 4 | 28.0 |
-| `best_config.json` | | | | |
+| Gốc | 83 | 2 | 5 | 29.4 |
+| `best_config.json` | 15 | 6 | 3 | 12.0 |
 
-- Tham số đã đổi trong `best_config.json`: ...
-- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra): ...
-- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: ...
+- Tham số đã đổi trong `best_config.json`: `score_thr: 0.1 -> 0.5`
+- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra):
+  ```text
+  Leave-one-out (chọn trên các frame còn lại, chấm trên frame bỏ ra):
+    s02f27: cấu hình chọn {'score_thr': '0.5', 'min_points': '0'} → 3.7 (tốt nhất có thể 3.6)
+    s03f34: cấu hình chọn {'score_thr': '0.5', 'min_points': '0'} → 4.0 (tốt nhất có thể 4.0)
+    s05f22: cấu hình chọn {'score_thr': '0.5', 'min_points': '0'} → 4.3 (tốt nhất có thể 4.3)
+  ```
+- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: Cấu hình rất ổn định. Khi bỏ lần lượt từng frame ra kiểm tra (leave-one-out), cấu hình được chọn trên 2 frame còn lại luôn cố định là `score_thr=0.5, min_points=0`, và chi phí trên frame bỏ ra đạt đúng mức tối ưu ở 2/3 frame (`4.0/4.0` và `4.3/4.3`, frame đầu chỉ chênh `0.1` là `3.7` so với `3.6`), không bị overfit. Do đó tôi chọn cấu hình này cho tập B.
 
 ## 3. Trước/sau (bước 8)
 
-![so sánh](../../d14_193/compare/<frame>.jpg)
+![so sánh](../../d14_193/compare/s05f22.jpg)
 
-- `scripts/pp_compare.py` báo giảm (hoặc tăng) ...% công sửa trên tập A.
-- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: ...
+- `scripts/pp_compare.py` báo giảm 59% công sửa trên tập A (từ chi phí 29.4 xuống 12.0).
+- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: Dự đoán ở mục 1 đúng về hướng (tăng mạnh ngưỡng `score_thr` để loại bỏ các box thừa/nhiễu). Cụ thể, khi tăng `score_thr` từ 0.1 lên 0.5, số box thừa phải xóa giảm mạnh từ 83 xuống còn 15 box (giảm 68 thao tác xóa, tiết kiệm 20.4 điểm chi phí) và số box cần sửa giảm từ 5 xuống 3. Mặc dù số box bị sót phải thêm tăng từ 2 lên 6 (tăng 4.0 điểm chi phí), tổng chi phí sửa vẫn giảm 59% (từ 29.4 xuống 12.0). Điểm lệch nhẹ so với dự đoán là `score_thr=0.5, min_points=0` cho kết quả tốt hơn `score_thr=0.4, min_points=5` vì ngưỡng tin cậy 0.5 đã tự lọc sạch hầu hết các cụm điểm thưa.
 
 ## 4. Tập B
 
@@ -36,10 +42,12 @@ Số đo từ `scripts/pp_prelabel.py --frames d14_193/frames_B.txt --config d14
 
 | Xóa | Thêm | Sửa | Chi phí |
 |---:|---:|---:|---:|
-| | | | |
+| 20 | 7 | 10 | 18.0 |
 
-- Loại box tốn công sửa nhất ở tập B: ...
+- Loại box tốn công sửa nhất ở tập B: Các xe cỡ lớn (`Bus`, `Truck`) bị mô hình bỏ sót hoặc nhận diện nhầm thành `Car` nhỏ. Do mô hình huấn luyện trên KITTI không có lớp `Bus`/`Truck` và ngưỡng `score_thr=0.5` lọc khá chặt ở khoảng cách xa, tôi phải vẽ thêm mới từ đầu bằng `Shape` cho 7 đối tượng bị sót (như `Bus` ở `s03f56`, `s04f30`, `s05f46`, tốn nhiều thời gian căn chỉnh đủ 3 mặt cắt Top/Side/Front nhất) và sửa kích thước/đổi lớp cho 10 hộp (như đổi `Car` sang `Truck` ở `s01f03`, đổi sang `Pedestrian` ở `s04f30`, `s04f49`, `s05f04`), bên cạnh việc xóa nhanh 20 hộp nhiễu ở dải phân cách và bụi cây.
 
 ## 5. Giới hạn
 
-- Nêu ít nhất 2 giới hạn (ví dụ: chỉ 3 frame tune; model KITTI không có Truck/Bus; chi phí là công thức, chưa phải thời gian sửa thật): ...
+- Kích thước tập dữ liệu tune quá nhỏ (chỉ 3 frame): Việc tối ưu siêu tham số trên 3 frame của tập A dễ thiếu tính đại diện cho toàn bộ bối cảnh giao thông, dù kiểm tra leave-one-out trên 3 frame này cho kết quả ổn định.
+- Domain gap giữa KITTI và VF: Mô hình PointPillars được huấn luyện trên tập KITTI (LiDAR 64 tia góc nhìn phía trước, chỉ có 3 lớp Car, Cyclist, Pedestrian) nên không nhận diện trực tiếp được Truck và Bus trên dữ liệu VF (phải dựa vào luật kích thước hậu xử lý) và dễ bỏ sót người đi bộ hoặc xe hai bánh ở xa.
+- Chi phí sửa chữa chỉ là công thức xấp xỉ: Công thức `0.3*xóa + 1.0*thêm + 0.5*sửa` ước lượng công sức theo số lượng box, chưa phản ánh trực tiếp thời gian thao tác thật của người gán nhãn trên CVAT 3D.
